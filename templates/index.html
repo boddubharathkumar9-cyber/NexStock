@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexstock - Retail Demand Estimation & Stockout Risk Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=20261207_clean1">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- =========================================================================
+       TOP NAVIGATION BAR
+       ========================================================================= -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-title">Nexstock</span>
+          <span class="brand-sub">Retail Demand & Stockout Engine</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="dashboard" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          Dashboard
+        </button>
+        <button class="nav-tab" data-tab="reorders" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          Buffer & Reorders
+        </button>
+        <button class="nav-tab" data-tab="discounts" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
+          Discounts
+        </button>
+        <button class="nav-tab" data-tab="expiry" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          Expiry
+        </button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <!-- Database badge -->
+      <div class="db-indicator" id="dbIndicator" title="MySQL Database Connected">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+        <span class="db-label" id="dbStatusLabel">MySQL: nexstock</span>
+      </div>
+
+      <!-- Status dot -->
+      <div class="status-indicator" id="statusIndicator" title="System Ready">
+        <span class="status-dot"></span>
+        <span class="status-label" id="statusLabel">Ready</span>
+      </div>
+
+      <!-- Trash Bin Button -->
+      <button class="trash-nav-btn" id="btnOpenTrashBin" type="button" title="View deleted items in Trash Bin">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          <path d="M10 11v6"></path>
+          <path d="M14 11v6"></path>
+          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+        </svg>
+        <span>Trash</span>
+        <span class="trash-count-pill" id="trashCountBadge">0</span>
+      </button>
+
+      <!-- Theme Switch -->
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle light/dark mode" title="Toggle theme">
+        <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+        <svg class="moon-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+      </button>
+    </div>
+
+  </header>
+
+  <!-- Region Filter Bar (Filters Every Tab) -->
+  <div class="region-filter-bar">
+    <span class="filter-label">Region:</span>
+    <div class="region-pills" id="regionPills">
+      <button class="pill active" data-region="All">All Regions</button>
+      <button class="pill" data-region="United Kingdom">United Kingdom</button>
+      <button class="pill" data-region="Netherlands">Netherlands</button>
+      <button class="pill" data-region="EIRE">EIRE</button>
+      <button class="pill" data-region="Germany">Germany</button>
+      <button class="pill" data-region="France">France</button>
+      <button class="pill" data-region="Rest of World">Rest of World</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MAIN CONTENT CONTAINER (4 TABS)
+       ========================================================================= -->
+  <main class="main-container">
+
+    <!-- =======================================================================
+         TAB 1: DASHBOARD
+         ======================================================================= -->
+    <section class="tab-content active" id="tab-dashboard">
+      <!-- Top Action Bar -->
+      <div class="dashboard-header">
+        <div class="header-titles">
+          <h1>Inventory & Demand Dashboard</h1>
+          <p class="subtitle">Forecast-driven stockout risk, safety buffers, and smart clearance actions.</p>
+        </div>
+      </div>
+
+      <!-- 5 Big KPI Number Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-title">Products Tracked</span>
+            <span class="tooltip-trigger" data-tip="Total unique catalog items forecasted across regions.">?</span>
+          </div>
+          <div class="kpi-value" id="kpiTotalProducts">--</div>
+          <div class="kpi-note" id="kpiTotalProductsNote">Unique catalog products</div>
+        </div>
+
+        <div class="kpi-card demand-high-card kpi-box-pink">
+          <div class="kpi-header">
+            <span class="kpi-title">High-Demand Products</span>
+            <span class="tooltip-trigger" data-tip="Top 33% fastest selling items. Never discounted to preserve revenue.">?</span>
+          </div>
+          <div class="kpi-value" id="kpiHighDemand">--</div>
+          <div class="kpi-note">High weekly volume</div>
+        </div>
+
+        <div class="kpi-card risk-urgent-card kpi-box-red">
+          <div class="kpi-header">
+            <span class="kpi-title">Urgent Stockout Risks</span>
+            <span class="tooltip-trigger" data-tip="Items with stock below expected sales during delivery time. Order immediately!">?</span>
+          </div>
+          <div class="kpi-value text-danger" id="kpiUrgentRisks">--</div>
+          <div class="kpi-note">Stock &lt; delivery demand</div>
+        </div>
+
+        <div class="kpi-card discount-card kpi-box-blue">
+          <div class="kpi-header">
+            <span class="kpi-title">Discount Suggestions</span>
+            <span class="tooltip-trigger" data-tip="Slow-moving or expiring items where discounts speed up stock clearance safely.">?</span>
+          </div>
+          <div class="kpi-value text-accent" id="kpiDiscountCount">--</div>
+          <div class="kpi-note">Low-demand stock clearance</div>
+        </div>
+
+        <div class="kpi-card expiry-card kpi-box-yellow">
+          <div class="kpi-header">
+            <span class="kpi-title">Expiry Warnings</span>
+            <span class="tooltip-trigger" data-tip="Perishable products expiring soon or carrying more stock than expected sales before expiry.">?</span>
+          </div>
+          <div class="kpi-value text-warning" id="kpiExpiryWarnings">--</div>
+          <div class="kpi-note">At-risk shelf life</div>
+        </div>
+      </div>
+
+      <!-- Financial Exposure KPIs ("What's at Stake in £") -->
+      <div class="financial-section-header">
+        <div class="financial-section-title">
+          <span class="financial-badge-pill">What's at Stake in £</span>
+          <h2>Financial Exposure</h2>
+        </div>
+        <span class="financial-section-sub">Live monetary value on hand, stockout revenue exposure, expiry risk &amp; markdown margin protection</span>
+      </div>
+      <div class="kpi-grid financial-kpi-grid">
+        <div class="kpi-card fin-card fin-card-inventory">
+          <div class="kpi-header">
+            <span class="kpi-title">Total Inventory Value (£)</span>
+            <span class="tooltip-trigger" data-tip="Total retail value (£) of all current stock on hand across active items.">?</span>
+          </div>
+          <div class="kpi-value fin-val-inventory" id="kpiFinInventoryValue">--</div>
+          <div class="kpi-note" id="kpiFinInventoryNote">Stock on hand at retail price</div>
+        </div>
+
+        <div class="kpi-card fin-card fin-card-revenue">
+          <div class="kpi-header">
+            <span class="kpi-title">Projected Weekly Revenue (£)</span>
+            <span class="tooltip-trigger" data-tip="Expected weekly retail revenue (£) across active catalog items (decreases when items are moved to Trash Bin).">?</span>
+          </div>
+          <div class="kpi-value fin-val-revenue" id="kpiFinWeeklyRevenue">--</div>
+          <div class="kpi-note" id="kpiFinWeeklyRevenueNote">From active weekly forecast</div>
+        </div>
+
+        <div class="kpi-card fin-card fin-card-risk">
+          <div class="kpi-header">
+            <span class="kpi-title">Revenue at Risk (£)</span>
+            <span class="tooltip-trigger" data-tip="Estimated lost retail revenue (£) from expected sales shortfall during supplier delivery time on High-risk items.">?</span>
+          </div>
+          <div class="kpi-value text-danger" id="kpiFinRevenueRisk">--</div>
+          <div class="kpi-note" id="kpiFinRevenueRiskNote">From high-risk stockouts</div>
+        </div>
+
+        <div class="kpi-card fin-card fin-card-wastage">
+          <div class="kpi-header">
+            <span class="kpi-title">At-Risk Perishable Wastage (£)</span>
+            <span class="tooltip-trigger" data-tip="Retail value (£) of perishable inventory projected to expire unsold at current sales pace.">?</span>
+          </div>
+          <div class="kpi-value text-warning" id="kpiFinWastage">--</div>
+          <div class="kpi-note" id="kpiFinWastageNote">Projected unsold expiry loss</div>
+        </div>
+
+        <div class="kpi-card fin-card fin-card-margin">
+          <div class="kpi-header">
+            <span class="kpi-title">Projected Margin Saved (£)</span>
+            <span class="tooltip-trigger" data-tip="Estimated £ recovered from avoided perishable wastage plus protected gross margin (10%+ floor) across suggested markdowns.">?</span>
+          </div>
+          <div class="kpi-value text-success" id="kpiFinMarginSaved">--</div>
+          <div class="kpi-note" id="kpiFinMarginSavedNote">From suggested markdowns</div>
+        </div>
+      </div>
+
+      <!-- Two Visual Charts -->
+      <div class="charts-row">
+        <div class="chart-card flex-2">
+          <div class="chart-header">
+            <h3>Overall Weekly Sales Trend</h3>
+            <span class="tooltip-trigger" data-tip="Weekly total units sold across the catalog over time.">?</span>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="chartWeeklyTrend"></canvas>
+          </div>
+        </div>
+        <div class="chart-card flex-1">
+          <div class="chart-header">
+            <h3>Demand Level Breakdown</h3>
+            <span class="tooltip-trigger" data-tip="Evenly split catalog terciles: High, Medium, and Low volume items.">?</span>
+          </div>
+          <div class="chart-wrapper donut-wrapper">
+            <canvas id="chartDemandDonut"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls: Demand pills, search, risk filter, sort -->
+      <div class="table-filter-bar">
+        <div class="filter-group-left">
+          <div class="demand-pills" id="demandPills">
+            <button class="pill active" data-demand="All">All Items</button>
+            <button class="pill pill-high" data-demand="High">High Demand</button>
+            <button class="pill pill-med" data-demand="Medium">Medium Demand</button>
+            <button class="pill pill-low" data-demand="Low">Low Demand</button>
+          </div>
+        </div>
+
+        <div class="filter-group-right">
+          <label class="horizon-control" for="demandHorizonDays" title="Optional: enter days to apply to all un-customized products (leave blank for default 7d)">
+            <span class="horizon-lbl">Demand</span>
+            <input type="number" id="demandHorizonDays" min="1" max="365" step="1" value="" placeholder="7" aria-label="Demand horizon in days">
+            <span class="horizon-unit">days</span>
+          </label>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="dashboardSearch" placeholder="Search product or code..." aria-label="Search">
+          </div>
+
+          <div class="select-wrapper">
+            <label for="filterRisk" class="sr-only">Stockout Risk</label>
+            <select id="filterRisk">
+              <option value="All">All Stockout Risks</option>
+              <option value="High">Urgent / High Risk</option>
+              <option value="Medium">Medium Risk</option>
+              <option value="Low">Low / Safe Risk</option>
+            </select>
+          </div>
+
+          <div class="select-wrapper">
+            <label for="sortDropdown" class="sr-only">Sort by</label>
+            <select id="sortDropdown">
+              <option value="demand">Sort: Demand Level</option>
+              <option value="risk">Sort: Stockout Risk</option>
+              <option value="forecast">Sort: Expected Sales (High to Low)</option>
+              <option value="cover">Sort: Days of Stock Left (Low to High)</option>
+              <option value="discount">Sort: Discount % (High to Low)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products Table -->
+      <div class="table-card">
+        <div class="table-responsive">
+          <table class="data-table" id="dashboardTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Region</th>
+                <th>
+                  Demand level
+                  <span class="tooltip-trigger" data-tip="High / Medium / Low based on forecasted sales volume.">?</span>
+                </th>
+                <th>
+                  <span id="thExpectedDemandLabel">Expected sales next week</span>
+                  <span class="tooltip-trigger" id="thExpectedDemandTip" data-tip="Estimated units customers will buy over the selected number of days (default: next 7 days).">?</span>
+                </th>
+                <th style="min-width: 170px;">
+                  Stock vs Reorder level
+                  <span class="tooltip-trigger" data-tip="Visual bar: Red = urgent stockout hazard; Amber = below safety buffer; Green = healthy.">?</span>
+                </th>
+                <th>
+                  Days of stock left
+                  <span class="tooltip-trigger" data-tip="How many days current stock will last at expected sales pace.">?</span>
+                </th>
+                <th>
+                  Stockout risk
+                  <span class="tooltip-trigger" data-tip="Chance of running out of stock before delivery arrives.">?</span>
+                </th>
+                <th>
+                  Suggested order
+                  <span class="tooltip-trigger" data-tip="Recommended units to order right now.">?</span>
+                </th>
+                <th>Expiry</th>
+                <th>Discount</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardTableBody">
+              <!-- Rendered via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination-bar">
+          <span class="page-info" id="dashboardPageInfo">Showing 1 to 25 of 934 items</span>
+          <div class="page-controls">
+            <button class="btn btn-sm" id="btnPrevPage" disabled>Previous</button>
+            <span class="page-number" id="dashboardPageNum">Page 1</span>
+            <button class="btn btn-sm" id="btnNextPage">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 2: BUFFER & REORDERS
+         ======================================================================= -->
+    <section class="tab-content" id="tab-reorders">
+      <div class="dashboard-header">
+        <div class="header-titles">
+          <h1>Buffer Stock & Reorder Management</h1>
+          <p class="subtitle">Tune safety service levels and delivery lead times with instant inventory recalculation.</p>
+        </div>
+        <div class="header-actions">
+          <a href="/api/export/reorders" class="btn btn-secondary" id="btnDownloadCSV" download>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            Download CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- Plain-English Rule Callout Banner -->
+      <div class="info-banner">
+        <div class="banner-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        </div>
+        <div class="banner-text">
+          <strong>Plain-English Rule:</strong> Reorder level = sales expected during delivery + buffer stock.
+          <span class="banner-sub">Orders are suggested only when current stock drops below this reorder level. Stock levels are simulated unless you typed them in.</span>
+        </div>
+      </div>
+
+      <!-- Interactive Controls Panel -->
+      <div class="controls-panel">
+        <div class="control-item">
+          <label>
+            How safe do you want to be?
+            <span class="tooltip-trigger" data-tip="Target percentage of customer orders fulfilled without running out. Higher safety requires larger buffer stock.">?</span>
+          </label>
+          <div class="segmented-control" id="safetyLevelControl">
+            <button class="seg-btn" data-val="0.90">90% Safety</button>
+            <button class="seg-btn active" data-val="0.95">95% Safety (Standard)</button>
+            <button class="seg-btn" data-val="0.99">99% Safety (High)</button>
+          </div>
+        </div>
+
+        <div class="control-item">
+          <label for="inputDeliveryDays">
+            Delivery time (days)
+            <span class="tooltip-trigger" data-tip="How many days it takes for a supplier delivery to arrive at your warehouse.">?</span>
+          </label>
+          <div class="slider-group">
+            <input type="range" id="inputDeliveryDays" min="3" max="30" step="1" value="7">
+            <span class="slider-val" id="valDeliveryDays">7 days</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Numbers Grid -->
+      <div class="kpi-grid reorder-kpis">
+        <div class="kpi-card kpi-box-blue">
+          <div class="kpi-header"><span class="kpi-title">Products to Reorder</span></div>
+          <div class="kpi-value text-accent" id="reorderKpiCount">--</div>
+          <div class="kpi-note">Items where stock &lt; reorder level</div>
+        </div>
+        <div class="kpi-card kpi-box-red">
+          <div class="kpi-header"><span class="kpi-title">Urgent (High Risk)</span></div>
+          <div class="kpi-value text-danger" id="reorderKpiUrgent">--</div>
+          <div class="kpi-note">Stockout before delivery</div>
+        </div>
+        <div class="kpi-card kpi-box-yellow">
+          <div class="kpi-header"><span class="kpi-title">Soon (Medium Risk)</span></div>
+          <div class="kpi-value text-warning" id="reorderKpiSoon">--</div>
+          <div class="kpi-note">Stock eating into buffer</div>
+        </div>
+        <div class="kpi-card kpi-box-green">
+          <div class="kpi-header"><span class="kpi-title">Healthy (Low Risk)</span></div>
+          <div class="kpi-value text-success" id="reorderKpiOk">--</div>
+          <div class="kpi-note">No order required</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-title">Total Units to Order</span></div>
+          <div class="kpi-value" id="reorderKpiUnits">--</div>
+          <div class="kpi-note">Sum of recommended quantities</div>
+        </div>
+        <div class="kpi-card kpi-box-purple">
+          <div class="kpi-header"><span class="kpi-title">Retail Order Value</span></div>
+          <div class="kpi-value" id="reorderKpiValue">--</div>
+          <div class="kpi-note">Pound sterling (£)</div>
+        </div>
+      </div>
+
+      <!-- Reorders Table (Sorted by Urgency) -->
+      <div class="table-card">
+        <div class="card-title-bar">
+          <h3>Suggested Purchase Orders (Sorted by Urgency)</h3>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge badge-info" id="reorderShowingBadge">Top 100</span>
+            <span class="badge badge-accent" id="activePoBadge">0 Active POs</span>
+            <span class="badge badge-info">Live Updates</span>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="reorderTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Region</th>
+                <th>Demand level</th>
+                <th>Stock now</th>
+                <th>
+                  Buffer stock
+                  <span class="tooltip-trigger" data-tip="Extra stock kept for safety against demand spikes or delays.">?</span>
+                </th>
+                <th>
+                  Reorder level
+                  <span class="tooltip-trigger" data-tip="Order immediately when stock drops below this level.">?</span>
+                </th>
+                <th>Days of stock left</th>
+                <th>
+                  Suggested order
+                  <span class="tooltip-trigger" data-tip="Suggested units to purchase to restore optimal stock.">?</span>
+                </th>
+                <th>Order Cost Est. (£)</th>
+                <th>Stockout risk</th>
+                <th>PO Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="reorderTableBody">
+              <!-- Rendered via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Small Summary Breakdown Tables -->
+      <div class="breakdown-grid">
+        <div class="table-card">
+          <div class="card-title-bar">
+            <h4>Reorders by Demand Level</h4>
+            <span class="tooltip-trigger" data-tip="Distribution of urgent and soon reorders across high, medium, and low demand tiers.">?</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table mini-table" id="tableByDemandClass">
+              <thead>
+                <tr>
+                  <th>Demand Level</th>
+                  <th>High Risk</th>
+                  <th>Medium Risk</th>
+                  <th>Low Risk</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="card-title-bar">
+            <h4>Reorders by Region</h4>
+            <span class="tooltip-trigger" data-tip="Order quantities and total retail values broken down by regional warehouse.">?</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table mini-table" id="tableByRegion">
+              <thead>
+                <tr>
+                  <th>Region</th>
+                  <th>Products</th>
+                  <th>Urgent</th>
+                  <th>Units to Order</th>
+                  <th>Value (£)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 3: DISCOUNTS
+         ======================================================================= -->
+    <section class="tab-content" id="tab-discounts">
+      <div class="dashboard-header">
+        <div class="header-titles">
+          <h1>Discounts &amp; Markdown Clearance</h1>
+          <p class="subtitle">Rule-based markdowns for slow-moving stock clearance with profit margin protection.</p>
+        </div>
+      </div>
+
+      <!-- Plain-English Policy Banner -->
+      <div class="info-banner">
+        <div class="banner-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        </div>
+        <div class="banner-text">
+          <strong>Key Rule:</strong> High-demand products are <strong>NEVER discounted</strong> because customers buy them rapidly at full price.
+          <span class="banner-sub">Low-demand items receive automated discounts scaled by how many days of stock are sitting in the warehouse (+ extra if sales are falling or expiry is approaching), strictly capped to preserve a minimum 10% profit margin.</span>
+        </div>
+      </div>
+
+      <!-- Discounts Section -->
+      <div class="table-card">
+        <div class="card-title-bar">
+          <div>
+            <h3>Discount Recommendations (Low-Demand &amp; Expiry-Risk Items)</h3>
+            <p class="card-subtitle">Capped to safeguard retail profit margins. High-demand items are always excluded.</p>
+          </div>
+          <span class="badge badge-accent" id="discountCountBadge">0 Items</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="discountTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Region</th>
+                <th>Current Price</th>
+                <th>Suggested Discount</th>
+                <th>New Price</th>
+                <th>Stock Left</th>
+                <th>Days to Clear (Before)</th>
+                <th>Days to Clear (After)</th>
+                <th>Weekly Margin Impact</th>
+                <th>Discount Reason</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="discountTableBody">
+              <!-- Rendered via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         TAB 4: EXPIRY
+         ======================================================================= -->
+    <section class="tab-content" id="tab-expiry">
+      <div class="dashboard-header">
+        <div class="header-titles">
+          <h1>Expiry &amp; Perishable Risk Tracker</h1>
+          <p class="subtitle">Proactive shelf-life countdowns, wastage exposure, and clearance actions.</p>
+        </div>
+      </div>
+
+      <!-- Plain-English Expiry Rule Banner -->
+      <div class="info-banner">
+        <div class="banner-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="banner-text">
+          <strong>Shelf-Life Protection Rule:</strong> Suggested orders are automatically capped so you never buy more perishable stock than can sell before expiry.
+          <span class="banner-sub">Items flagged as <strong>Expiry Risk</strong> carry more stock than expected sales before their shelf life ends; items within 30 days are marked <strong>Expiring Soon</strong>.</span>
+        </div>
+      </div>
+
+      <!-- Expiry & Perishables Section -->
+      <div class="table-card">
+        <div class="card-title-bar">
+          <div>
+            <h3>Perishable Inventory &amp; Expiry Risk Tracker</h3>
+            <p class="card-subtitle">Products marked perishable with tracked shelf-life countdowns and projected wastage.</p>
+          </div>
+          <span class="badge badge-warning" id="perishableCountBadge">0 Perishable Items</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table" id="perishableTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Region</th>
+                <th>Stock Now</th>
+                <th>Days to Expiry</th>
+                <th>Status</th>
+                <th>Expected Sales Before Expiry</th>
+                <th>Wastage Units At Risk</th>
+                <th>Wastage Value (£)</th>
+                <th>Suggested Action</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="perishableTableBody">
+              <!-- Rendered via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       SLIDE-OUT SIDE PANEL (PRODUCT DRAWER)
+       ========================================================================= -->
+  <aside class="side-drawer" id="productDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span class="drawer-badge" id="drawerSourceBadge">Dataset</span>
+          <button class="btn btn-sm btn-primary" id="btnDrawerOpenEditModal" type="button" style="padding: 2px 8px; font-size: 0.75rem;">✏️ Edit</button>
+        </div>
+        <h2 class="drawer-title" id="drawerTitle">Product Details</h2>
+        <span class="drawer-code" id="drawerCode">Code: --</span>
+      </div>
+      <button class="drawer-close" id="btnDrawerClose" aria-label="Close panel">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Save Confirmation Banner -->
+      <div class="drawer-save-alert" id="drawerSaveAlert" style="display: none;">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        <span id="drawerSaveAlertText">Custom overrides saved to MySQL database!</span>
+      </div>
+
+      <!-- Plain English Advice Callout -->
+      <div class="drawer-advice" id="drawerAdviceBox">
+        <div class="drawer-advice-icon" id="drawerAdviceIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+        <div class="drawer-advice-content">
+          <div class="drawer-advice-header">
+            <span class="drawer-advice-title" id="drawerAdviceTitle">Smart Reorder</span>
+            <span class="drawer-advice-pill" id="drawerAdvicePill">Low Risk</span>
+          </div>
+          <span class="drawer-advice-subtitle" id="drawerAdviceText">Healthy - no action required.</span>
+        </div>
+      </div>
+
+      <!-- Key Metrics Overview -->
+      <div class="drawer-metrics-grid">
+        <div class="metric-box metric-box-demand">
+          <div class="drawer-demand-main">
+            <span class="metric-lbl" id="drawerDemandLabel">Expected Sales Next Week</span>
+            <span class="metric-val" id="drawerForecast">--</span>
+            <span class="drawer-demand-note" id="drawerDemandNote">Scaled from next-week ML rate</span>
+          </div>
+          <label class="drawer-days-pill" for="drawerDemandDays" title="Enter desired number of days (1–365)">
+            <input type="number" id="drawerDemandDays" min="1" max="365" step="1" value="7" aria-label="Days for product demand prediction">
+            <span>days</span>
+          </label>
+        </div>
+        <div class="metric-box">
+          <span class="metric-lbl">Days of Stock Left</span>
+          <span class="metric-val" id="drawerCover">--</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-lbl">Buffer Stock</span>
+          <span class="metric-val" id="drawerBuffer">--</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-lbl">Reorder Level</span>
+          <span class="metric-val" id="drawerReorderPoint">--</span>
+        </div>
+        <div class="metric-box metric-box-order">
+          <span class="metric-lbl">Suggested Order</span>
+          <span class="metric-val text-accent" id="drawerSuggestedOrder">--</span>
+        </div>
+        <div class="metric-box metric-box-risk" id="drawerRiskBox">
+          <div class="drawer-risk-main">
+            <div class="drawer-risk-top">
+              <span class="metric-lbl">Stockout Risk:</span>
+              <span class="metric-val" id="drawerRiskBadge">--</span>
+            </div>
+            <span class="drawer-risk-desc" id="drawerRiskDesc">Calculating stock runway...</span>
+          </div>
+          <div class="drawer-risk-icon" id="drawerRiskIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Past 26 Weeks Sales Mini Chart -->
+      <div class="drawer-chart-section">
+        <div class="drawer-section-title">Last 26 Weeks Sales Trend</div>
+        <div class="mini-chart-container">
+          <canvas id="drawerMiniChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Cross-Region Comparison -->
+      <div class="drawer-section" id="drawerCrossRegionSection">
+        <div class="drawer-region-header">
+          <div class="drawer-section-title" style="margin-bottom: 0;">Cross-Region Comparison</div>
+          <span class="badge badge-accent" id="drawerRegionCountBadge">0 Regions</span>
+        </div>
+        <div class="drawer-transfer-tip" id="drawerTransferHint">Comparing stock across regions...</div>
+        <div class="drawer-region-wrap">
+          <table class="drawer-region-table" id="drawerRegionTable">
+            <thead>
+              <tr>
+                <th>Region</th>
+                <th>Stock / ROP</th>
+                <th>Demand</th>
+                <th>Cover</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="drawerRegionTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Editable Warehouse Stock & Lead Time Parameters -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Custom Parameter Overrides & Inventory</div>
+        <p class="drawer-section-sub">Override stock or delivery days. Values persist to MySQL and dynamically recalculate safety buffer and stockout risk.</p>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="drawerStockInput">Current Stock (units)</label>
+            <input type="number" id="drawerStockInput" min="0" step="1">
+          </div>
+          <div class="form-group flex-1">
+            <label for="drawerLeadInput">Delivery Days (lead time)</label>
+            <input type="number" id="drawerLeadInput" min="1" max="90" step="1">
+          </div>
+        </div>
+      </div>
+
+      <!-- Perishable & Expiry Switch -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Shelf Life & Expiry</div>
+        <div class="toggle-group">
+          <label class="switch">
+            <input type="checkbox" id="drawerPerishToggle">
+            <span class="slider round"></span>
+          </label>
+          <span class="toggle-label">Perishable Product?</span>
+        </div>
+        <div class="expiry-input-group mt-2" id="drawerExpiryGroup" style="display: none;">
+          <label for="drawerShelfDaysInput">Expires in (days from today):</label>
+          <input type="number" id="drawerShelfDaysInput" min="1" max="365" placeholder="e.g. 45">
+        </div>
+      </div>
+
+      <!-- Discount Suggestion Status -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Pricing & Markdown Status</div>
+        <div class="discount-status-card" id="drawerDiscountCard">
+          <div id="drawerDiscountText">No discount needed.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Footer Actions -->
+    <div class="drawer-footer">
+      <button class="btn btn-danger btn-sm" id="btnDrawerDelete" style="display: none;">Delete Product</button>
+      <button class="btn btn-primary" id="btnDrawerSave">Save Changes</button>
+    </div>
+  </aside>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- =========================================================================
+       MODAL: EDIT PRODUCT
+       ========================================================================= -->
+  <div class="modal" id="modalEditProduct" aria-hidden="true">
+    <div class="modal-dialog modal-edit-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h3 style="margin: 0;">✏️ Edit Product</h3>
+          <span class="badge badge-info" id="editModalCodeBadge">--</span>
+          <span class="badge badge-region" id="editModalRegionBadge">--</span>
+        </div>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <form id="formEditProduct">
+        <input type="hidden" id="editStockCode">
+        <input type="hidden" id="editRegion">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="editName">Product Name / Description *</label>
+              <input type="text" id="editName" required placeholder="e.g. Vintage Ceramic Mug">
+            </div>
+            <div class="form-group flex-1">
+              <label for="editPrice">Unit Retail Price (£) *</label>
+              <input type="number" id="editPrice" step="0.01" min="0.01" required placeholder="3.50">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="editStock">Current Stock (units) *</label>
+              <input type="number" id="editStock" min="0" step="1" required placeholder="150">
+            </div>
+            <div class="form-group flex-1">
+              <label for="editLead">Delivery Time (days)</label>
+              <input type="number" id="editLead" min="1" max="90" step="1" value="7">
+            </div>
+          </div>
+
+          <div class="toggle-group mt-2">
+            <label class="switch">
+              <input type="checkbox" id="editPerishToggle">
+              <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">Perishable Product?</span>
+          </div>
+          <div class="form-group mt-2" id="editShelfGroup" style="display: none;">
+            <label for="editShelfDays">Shelf Life (Days to Expiry)</label>
+            <input type="number" id="editShelfDays" min="1" max="365" placeholder="e.g. 45">
+          </div>
+          <small class="form-hint" style="display:block; margin-top: 0.75rem;">Name, price, and perishable status apply across all regions for this product; stock and delivery time apply to the selected region.</small>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn btn-danger btn-sm" id="btnModalDeleteProduct">🗑️ Delete Product</button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="btnModalSaveProduct">💾 Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: PLACE PURCHASE ORDER (CUSTOM QUANTITY)
+       ========================================================================= -->
+  <div class="modal" id="modalPlaceOrder" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h3 style="margin: 0;">Place Purchase Order</h3>
+          <span class="badge badge-info" id="poModalCodeBadge">--</span>
+          <span class="badge badge-accent" id="poModalRegionBadge">--</span>
+        </div>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <form id="formPlaceOrder">
+        <input type="hidden" id="poOrderCode">
+        <input type="hidden" id="poOrderRegion">
+        <div class="modal-body">
+          <div class="po-modal-summary">
+            <div class="po-modal-product-name" id="poModalProductName">--</div>
+            <div class="po-modal-stats">
+              <span>Stock Now: <strong id="poModalStockNow">--</strong></span>
+              <span>Reorder Level: <strong id="poModalReorderLevel">--</strong></span>
+              <span>
+                Suggested: <strong id="poModalSuggested">--</strong>
+                <button type="button" class="btn-link-reset" id="btnUseSuggestedQty" style="display:none;">Use suggested</button>
+              </span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="poOrderQty">Units to Order *</label>
+              <input type="number" id="poOrderQty" min="1" step="1" required placeholder="e.g. 250">
+              <small class="form-hint">Enter the exact quantity you want to order from your supplier.</small>
+            </div>
+            <div class="form-group flex-1">
+              <label for="poArrivalDays">Days Until Arrival *</label>
+              <input type="number" id="poArrivalDays" min="1" max="365" step="1" required placeholder="e.g. 7">
+            </div>
+          </div>
+
+          <div class="po-cost-preview">
+            <div>
+              <span class="po-cost-lbl">Est. Supplier Cost (£)</span>
+              <strong class="po-cost-val" id="poEstCostPreview">£0.00</strong>
+            </div>
+            <div>
+              <span class="po-cost-lbl">Retail Order Value (£)</span>
+              <strong class="po-cost-retail" id="poRetailValuePreview">£0.00</strong>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitPlaceOrder">Confirm Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: TRASH BIN
+       ========================================================================= -->
+  <div class="modal" id="modalTrashBin" aria-hidden="true">
+    <div class="modal-dialog modal-trash-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <h3 style="margin: 0;">🗑️ Trash Bin</h3>
+          <span class="badge badge-risk-high" id="trashModalCountBadge">0 Items</span>
+        </div>
+        <button class="modal-close" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="trash-impact-banner">
+          <div class="trash-impact-stats">
+            <div class="trash-stat">
+              <span class="trash-stat-lbl">Items in Trash</span>
+              <strong id="trashStatCount">0</strong>
+            </div>
+            <div class="trash-stat">
+              <span class="trash-stat-lbl">Inventory Value Removed</span>
+              <strong id="trashStatInvValue">£0.00</strong>
+            </div>
+            <div class="trash-stat">
+              <span class="trash-stat-lbl">Weekly Revenue Impact</span>
+              <strong class="text-danger" id="trashStatRevImpact">-£0.00/wk</strong>
+            </div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="btnEmptyTrash" disabled>Empty Trash Permanently</button>
+        </div>
+        <p class="form-hint" style="margin: 0 0 0.85rem;">
+          Items moved here are excluded from active inventory, forecasts, and overall revenue. Restore an item to bring it back exactly as before, or delete it forever.
+        </p>
+        <div class="table-responsive trash-table-wrap">
+          <table class="data-table" id="trashTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Regions</th>
+                <th>Stock</th>
+                <th>Inventory Value (£)</th>
+                <th>Weekly Revenue (£)</th>
+                <th>Deleted At</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trashTableBody">
+              <tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--text-muted);">Trash Bin is empty.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastNotification" class="toast-notification" style="display: none;"></div>
+
+  <!-- Application Logic -->
+  <script src="/static/app.js?v=20261207_top100"></script>
+</body>
+</html>
